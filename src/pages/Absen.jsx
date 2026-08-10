@@ -1,85 +1,49 @@
 import { useCallback, useEffect, useState } from 'react'
-import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { tanggalWIB, formatTanggalWIB, formatJamWIB } from '../lib/waktu'
+import { getAbsensiHariIni, listRiwayatAbsensi, absenMasuk, absenKeluar } from '../lib/demoDb'
 
 export default function Absen() {
   const { user } = useAuth()
   const [today, setToday] = useState(null)
   const [riwayat, setRiwayat] = useState([])
-  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    const tgl = tanggalWIB()
-
-    const [{ data: todayRow, error: todayErr }, { data: history, error: historyErr }] =
-      await Promise.all([
-        supabase.from('absensi').select('*').eq('tanggal', tgl).maybeSingle(),
-        supabase
-          .from('absensi')
-          .select('*')
-          .order('tanggal', { ascending: false })
-          .limit(30),
-      ])
-
-    if (todayErr) setError(todayErr.message)
-    if (historyErr) setError(historyErr.message)
-    setToday(todayRow ?? null)
-    setRiwayat(history ?? [])
-    setLoading(false)
-  }, [])
+  const load = useCallback(() => {
+    setToday(getAbsensiHariIni(user.id))
+    setRiwayat(listRiwayatAbsensi(user.id))
+  }, [user.id])
 
   useEffect(() => {
     load()
   }, [load])
 
-  async function absenMasuk() {
+  function handleMasuk() {
     setBusy(true)
     setError('')
-    const now = new Date().toISOString()
-    const { error } = await supabase
-      .from('absensi')
-      .insert({ user_id: user.id, tanggal: tanggalWIB(), jam_masuk: now })
-    if (!error) {
-      await supabase
-        .from('log')
-        .insert({ user_id: user.id, action: 'absen_masuk', detail: { tanggal: tanggalWIB() } })
-    }
-    setBusy(false)
-    if (error) {
-      setError(error.message)
-    } else {
-      await load()
+    try {
+      absenMasuk(user.id)
+      load()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
     }
   }
 
-  async function absenKeluar() {
-    if (!today) return
+  function handleKeluar() {
     setBusy(true)
     setError('')
-    const now = new Date().toISOString()
-    const { error } = await supabase
-      .from('absensi')
-      .update({ jam_keluar: now })
-      .eq('id', today.id)
-    if (!error) {
-      await supabase
-        .from('log')
-        .insert({ user_id: user.id, action: 'absen_keluar', detail: { tanggal: tanggalWIB() } })
-    }
-    setBusy(false)
-    if (error) {
-      setError(error.message)
-    } else {
-      await load()
+    try {
+      absenKeluar(user.id)
+      load()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
     }
   }
-
-  if (loading) return <div className="page-loading">Memuat...</div>
 
   return (
     <div className="page">
@@ -98,13 +62,10 @@ export default function Absen() {
         </div>
         {error && <p className="form-error">{error}</p>}
         <div className="btn-row">
-          <button onClick={absenMasuk} disabled={busy || !!today}>
+          <button onClick={handleMasuk} disabled={busy || !!today}>
             Absen Masuk
           </button>
-          <button
-            onClick={absenKeluar}
-            disabled={busy || !today || !!today?.jam_keluar}
-          >
+          <button onClick={handleKeluar} disabled={busy || !today || !!today?.jam_keluar}>
             Absen Keluar
           </button>
         </div>

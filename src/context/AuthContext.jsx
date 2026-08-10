@@ -1,67 +1,38 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
-import { supabase } from '../lib/supabaseClient'
+import { createContext, useContext, useState, useCallback } from 'react'
+import { getCurrentUserId, setCurrentUserId, clearCurrentUser, getUser, findOrCreateUser } from '../lib/demoDb'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(null)
-  const [profile, setProfile] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [userId, setUserId] = useState(() => getCurrentUserId())
 
-  const loadProfile = useCallback(async (userId) => {
-    if (!userId) {
-      setProfile(null)
-      return
-    }
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, nama, role, atasan_level1_id, atasan_level2_id')
-      .eq('id', userId)
-      .single()
-    if (error) {
-      console.error('Gagal memuat profil:', error.message)
-      setProfile(null)
-    } else {
-      setProfile(data)
-    }
+  const profile = userId ? getUser(userId) : null
+
+  const masuk = useCallback((nama, role) => {
+    const user = findOrCreateUser(nama, role)
+    setCurrentUserId(user.id)
+    setUserId(user.id)
   }, [])
 
-  useEffect(() => {
-    let mounted = true
+  const masukSebagai = useCallback((id) => {
+    setCurrentUserId(id)
+    setUserId(id)
+  }, [])
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!mounted) return
-      setSession(session)
-      loadProfile(session?.user?.id).finally(() => setLoading(false))
-    })
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session)
-      if (session?.user?.id) {
-        loadProfile(session.user.id)
-      } else {
-        setProfile(null)
-      }
-    })
-
-    return () => {
-      mounted = false
-      listener.subscription.unsubscribe()
-    }
-  }, [loadProfile])
-
-  const signOut = useCallback(async () => {
-    await supabase.auth.signOut()
+  const signOut = useCallback(() => {
+    clearCurrentUser()
+    setUserId(null)
   }, [])
 
   const value = {
-    session,
-    user: session?.user ?? null,
+    session: profile ? { user: { id: profile.id } } : null,
+    user: profile ? { id: profile.id } : null,
     profile,
     role: profile?.role ?? null,
-    loading,
+    loading: false,
+    masuk,
+    masukSebagai,
     signOut,
-    refreshProfile: () => loadProfile(session?.user?.id),
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

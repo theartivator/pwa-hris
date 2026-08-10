@@ -1,5 +1,15 @@
 # Absensi & Pengajuan Cuti/Lembur (MVP PWA)
 
+> **Branch `demo/no-database`:** versi ini TIDAK memakai Supabase sama sekali.
+> Login cukup isi nama + pilih role (tidak perlu email), atau klik salah satu
+> persona cepat di halaman login. Semua data (absensi, pengajuan, approval)
+> disimpan di `localStorage` browser masing-masing pengguna — hilang kalau
+> storage dibersihkan, dan tidak sinkron antar device/browser. Gunakan dropdown
+> "ganti akun demo" di header untuk berpindah role dengan cepat supaya bisa
+> menguji alur approval (staff -> spv -> manager, dst) sendirian. Ini murni
+> untuk trial UI/alur, bukan cara jalan produksi — lihat branch utama untuk
+> versi dengan Supabase + RLS yang sesungguhnya.
+
 React + Vite (PWA) + Supabase (Postgres + Auth + RLS), deploy ke Vercel.
 
 ## Fitur
